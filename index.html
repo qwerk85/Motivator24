@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Licznik zarobków – czas rzeczywisty</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --text:#e5e7eb; --muted:#94a3b8;
+      --accent:#22c55e; --accent-2:#06b6d4; --danger:#ef4444;
+      --liq1:#22c55e; --liq2:#06b6d4;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+      background: radial-gradient(1200px 800px at 70% -10%, #1f2937 0%, var(--bg) 60%);
+    }
+    header{ padding:28px 16px 4px; text-align:center}
+    header h1{margin:0 0 6px; font-size:clamp(22px,3vw,30px)}
+    header p{margin:0; color:var(--muted)}
+
+    /* Pasek: wsparcie + języki */
+    .top-controls{
+      display:flex; gap:12px; justify-content:center; align-items:center;
+      margin:12px 0 0; flex-wrap:wrap; padding:0 16px;
+    }
+    .support a{
+      display:inline-flex; align-items:center; gap:10px;
+      background: linear-gradient(180deg, #ffd89e 0%, #fbbf24 100%);
+      color:#1f2937; text-decoration:none; font-weight:700;
+      border-radius:12px; padding:10px 16px; border:1px solid #f59e0b55;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, .25), inset 0 1px 0 #fff8;
+      transition: transform .04s ease, filter .2s ease;
+    }
+    .support a:hover{ filter:brightness(1.05) }
+    .support a:active{ transform: translateY(1px) }
+    .support .emoji{ font-size:18px }
+
+    .lang-switch{
+      display:inline-flex; gap:6px; background:#0b1322; border:1px solid #273244;
+      padding:6px; border-radius:12px;
+    }
+    .lang-switch button{
+      display:inline-flex; align-items:center; justify-content:center;
+      width:44px; height:34px; border-radius:8px; border:1px solid #273244;
+      background:#111827; color:#fff; cursor:pointer;
+      transition: transform .04s ease, filter .2s ease, background .2s ease;
+      padding:0;
+    }
+    .lang-switch button:hover{ filter:brightness(1.05) }
+    .lang-switch button:active{ transform:translateY(1px) }
+    .lang-switch button.active{ outline:2px solid #34d399; background:#0f1b2e }
+    .flag{
+      width:28px; height:20px; display:block;
+      border-radius:3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
+    }
+
+    /* Siatka */
+    .wrap{
+      max-width:1200px; margin:24px auto; padding:0 16px;
+      display:grid; grid-template-columns:1.15fr 1fr; gap:22px;
+      justify-items:stretch; align-items:start;
+    }
+    @media (max-width: 1000px){
+      .wrap{ grid-template-columns:1fr; justify-items:center }
+    }
+
+    .card{
+      width:100%; max-width:700px;
+      background: linear-gradient(180deg,#0b1220 0%, var(--panel) 100%);
+      border:1px solid #1f2937; border-radius:14px; padding:18px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+    }
+    .card h2{ margin:0 0 12px; font-size:18px; color:#cbd5e1 }
+
+    .row{ display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap }
+    label{ min-width:160px; font-size:14px; color:#cbd5e1 }
+    input[type="number"]{
+      width:100%; max-width:260px;
+      padding:10px 12px; border-radius:10px; border:1px solid #273244;
+      background:#0b1322; color:var(--text); outline:none;
+    }
+    input[type="number"]:focus{ border-color:#38577a; box-shadow:0 0 0 3px rgba(56,87,122,.25) }
+    .hint{ font-size:12px; color:var(--muted); margin-top:-6px; margin-bottom:10px }
+    .controls{ display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; justify-content:flex-start }
+    button{
+      border:0; padding:10px 14px; border-radius:10px; color:#0b1220; font-weight:600; cursor:pointer;
+      transition: transform .04s ease, filter .2s ease;
+    }
+    button:active{ transform:translateY(1px) }
+    .btn-primary{ background: linear-gradient(180deg, #34d399 0%, #22c55e 100%); color:#052012 }
+    .btn-secondary{ background: linear-gradient(180deg, #67e8f9 0%, #06b6d4 100%); }
+    .btn-danger{ background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%); color:#250a0a }
+
+    .kpis{ display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-top:14px }
+    @media (max-width:700px){ .kpis{ grid-template-columns:1fr 1fr } }
+    .kpi{ background:#0b1322; border:1px solid #273244; border-radius:12px; padding:12px }
+    .kpi .label{ font-size:12px; color:var(--muted) }
+    .kpi .value{ font-size:22px; font-weight:700; letter-spacing:.2px; margin-top:6px }
+    .progress{ margin-top:16px; background:#0b1322; border:1px solid #273244; border-radius:12px; overflow:hidden; height:14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04) }
+    .bar{ height:100%; width:0%; background: linear-gradient(90deg, #22c55e, #06b6d4); transition:width .4s ease }
+
+    /* Słoik */
+    .visual{ display:grid; place-items:center; min-height:460px; position:relative; width:100% }
+    .jar{ width:340px; height:420px; position:relative; filter: drop-shadow(0 16px 40px rgba(0,0,0,.55)); margin: 0 auto; }
+    .shape{ position:absolute; inset:0;
+      -webkit-mask: path("M20 70 Q170 20 320 70 L320 380 Q170 410 20 380 Z");
+              mask: path("M20 70 Q170 20 320 70 L320 380 Q170 410 20 380 Z");
+      border-radius:28px;
+    }
+    .fill{
+      position:absolute; left:0; right:0; bottom:0; height:0%;
+      background: linear-gradient(180deg, var(--liq1), var(--liq2));
+      box-shadow: inset 0 6px 14px rgba(255,255,255,.08), inset 0 -12px 24px rgba(0,0,0,.35);
+      transition:height .6s cubic-bezier(.2,.7,.2,1);
+      overflow:hidden;
+    }
+    .fill::before, .fill::after{
+      content:""; position:absolute; left:0; right:0; height:26px; top:-18px; opacity:.95;
+      background-repeat: repeat-x; background-size: 220px 26px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.15));
+    }
+    .fill::before{
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='26'><path d='M0,16 C30,8 60,24 90,16 C120,8 150,24 180,16 C200,11 210,14 220,16 L220,26 L0,26 Z' fill='%23ffffff30'/></svg>");
+      animation: wave1 6s linear infinite;
+    }
+    .fill::after{
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='26'><path d='M0,18 C30,10 60,26 90,18 C120,10 150,26 180,18 C200,13 210,16 220,18 L220,26 L0,26 Z' fill='%23ffffff24'/></svg>");
+      animation: wave2 9s linear infinite reverse;
+    }
+    @keyframes wave1{ from{ background-position:0 0 } to{ background-position:220px 0 } }
+    @keyframes wave2{ from{ background-position:0 0 } to{ background-position:220px 0 } }
+
+    .glass{
+      position:absolute; inset:0; pointer-events:none; border-radius:28px;
+      box-shadow: inset 0 0 0 3px rgba(147,197,253,.25), inset 0 30px 50px rgba(255,255,255,.05), inset 0 -20px 40px rgba(0,0,0,.25);
+      background:
+        radial-gradient(180px 260px at 80% 20%, rgba(255,255,255,.12), rgba(255,255,255,0) 60%),
+        radial-gradient(260px 180px at 20% 80%, rgba(255,255,255,.06), rgba(255,255,255,0) 60%);
+    }
+    .rim{
+      position:absolute; left:60px; right:60px; top:38px; height:24px; border-radius:12px;
+      background: linear-gradient(180deg, rgba(147,197,253,.25), rgba(147,197,253,.06));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 0 rgba(0,0,0,.25);
+      pointer-events:none;
+    }
+
+    .coins{ position:absolute; inset:0; pointer-events:none; overflow:hidden }
+    .coin{
+      position:absolute; width:24px; height:24px;
+      background: radial-gradient(circle at 30% 30%, #fff8 6%, #f7d05a 20%, #dea200 65%, #a87000 100%);
+      border-radius:50%; border:1px solid #b37f00;
+      box-shadow: 0 5px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.55);
+      animation: drop 1.2s ease forwards;
+    }
+    @keyframes drop{
+      0% { transform: translateY(-100px) rotate(-18deg) scale(.85); opacity:0 }
+      15%{ opacity:1 }
+      85%{ transform: translateY(300px) rotate(8deg) scale(1) }
+      100%{ transform: translateY(280px) rotate(0deg) scale(1); opacity:.95 }
+    }
+
+    .legend{ font-size:12px; color:var(--muted); text-align:center; margin-top:8px }
+
+    /* Mobile tweaks */
+    @media (max-width: 480px){
+      .card{ padding:14px }
+      .kpi .value{ font-size:18px }
+      .jar{ width:260px; height:320px }
+      .controls{ justify-content:center }
+      .row{ justify-content:space-between }
+      input[type="number"]{ max-width:200px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="headerTitle">Licznik zarobków – czas rzeczywisty</h1>
+    <p id="headerDesc">Podaj miesięczne zarobki i parametry pracy. Reszta przeliczy się automatycznie. Słoik wypełnia się proporcjonalnie do planu.</p>
+
+    <div class="top-controls">
+      <!-- Wsparcie -->
+      <div class="support">
+        <a href="https://buycoffee.to/tomaszrozpondek" target="_blank" rel="noopener noreferrer">
+          <span class="emoji">☕</span>
+          <span id="supportText">Postaw mi kawę</span>
+        </a>
+      </div>
+
+      <!-- Przełącznik języka z flagami (SVG inline) -->
+      <div class="lang-switch" role="group" aria-label="Language switch">
+        <button type="button" data-lang="pl" title="Polski" aria-label="Polski">
+          <!-- PL -->
+          <svg class="flag" viewBox="0 0 3 2" aria-hidden="true">
+            <rect width="3" height="1" y="0" fill="#ffffff"/>
+            <rect width="3" height="1" y="1" fill="#dc143c"/>
+          </svg>
+        </button>
+        <button type="button" data-lang="en" title="English" aria-label="English">
+          <!-- GB -->
+          <svg class="flag" viewBox="0 0 60 30" aria-hidden="true">
+            <clipPath id="s"><path d="M0,0 v30 h60 v-30 z"/></clipPath>
+            <clipPath id="t"><path d="M30,15 h30 v15 z M30,15 h-30 v15 z M30,15 h30 v-15 z M30,15 h-30 v-15 z"/></clipPath>
+            <g clip-path="url(#s)">
+              <path d="M0,0 v30 h60 v-30 z" fill="#012169"/>
+              <path d="M0,0 60,30 M60,0 0,30" stroke="#fff" stroke-width="6"/>
+              <path d="M0,0 60,30 M60,0 0,30" stroke="#C8102E" stroke-width="4" clip-path="url(#t)"/>
+              <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/>
+              <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/>
+            </g>
+          </svg>
+        </button>
+        <button type="button" data-lang="de" title="Deutsch" aria-label="Deutsch">
+          <!-- DE -->
+          <svg class="flag" viewBox="0 0 5 3" aria-hidden="true">
+            <rect width="5" height="1" y="0" fill="#000"/>
+            <rect width="5" height="1" y="1" fill="#DD0000"/>
+            <rect width="5" height="1" y="2" fill="#FFCE00"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- LEWY PANEL -->
+    <section class="card">
+      <h2 id="h2Settings">Ustawienia</h2>
+
+      <!-- Pensja miesięczna → stawka godzinowa/minutowa/sekundowa -->
+      <div class="row">
+        <label id="labelMonthly" for="monthly">Wynagrodzenie miesięczne</label>
+        <input type="number" id="monthly" min="0" step="0.01" value="10000">
+      </div>
+      <div class="row">
+        <label id="labelWorkDays" for="workDays">Dni pracujące w miesiącu</label>
+        <input type="number" id="workDays" min="1" step="1" value="21">
+      </div>
+      <div class="row">
+        <label id="labelHoursPerDay" for="hoursPerDay">Godziny dziennie</label>
+        <input type="number" id="hoursPerDay" min="1" step="0.25" value="8">
+      </div>
+      <div class="hint" id="hintRate">Stawka godzinowa = miesięczne / (dni pracujące × godziny dziennie). Z tego liczony jest /min i /s.</div>
+
+      <!-- Długość dzisiejszej zmiany + start -->
+      <div class="row">
+        <label id="labelShiftLen" for="hours">Długość zmiany (h)</label>
+        <input type="number" id="hours" min="0" step="0.25" value="8">
+      </div>
+      <div class="row">
+        <label id="labelMinutesOpt" for="minutesTotal">Minuty (opcjonalnie)</label>
+        <input type="number" id="minutesTotal" min="0" step="1" placeholder="np. 480">
+      </div>
+      <div class="row">
+        <label id="labelStartMinute" for="startMinute">Start od minuty</label>
+        <input type="number" id="startMinute" min="0" step="1" value="0">
+      </div>
+
+      <!-- Przyspieszacz czasu -->
+      <div class="row">
+        <label id="labelSpeed" for="speed">Przyspieszenie</label>
+        <input type="range" id="speed" min="1" max="240" value="60" style="width:220px">
+        <span id="speedLabel" class="mono">60× (1 s = 1 min)</span>
+      </div>
+
+      <div class="controls">
+        <button class="btn-primary" id="startBtn">Start</button>
+        <button class="btn-secondary" id="pauseBtn" disabled>Pauza</button>
+        <button class="btn-danger" id="resetBtn">Restart</button>
+      </div>
+
+      <!-- KPI -->
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label" id="kpiPerHour">/ godzinę</div>
+          <div class="value mono"><span id="perHour">0.00</span></div>
+        </div>
+        <div class="kpi">
+          <div class="label" id="kpiPerMinute">/ minutę</div>
+          <div class="value mono"><span id="perMinute">0.0000</span></div>
+        </div>
+        <div class="kpi">
+          <div class="label" id="kpiPerSecond">/ sekundę</div>
+          <div class="value mono"><span id="perSecond">0.000000</span></div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label" id="kpiEarnedToday">Dziś narosło</div>
+          <div class="value mono"><span id="earned">0.00</span></div>
+        </div>
+        <div class="kpi">
+          <div class="label" id="kpiTimeWorked">Czas pracy</div>
+          <div class="value mono"><span id="timeWorked">00:00:00</span> / <span id="timePlanned">00:00:00</span></div>
+        </div>
+        <div class="kpi">
+          <div class="label" id="kpiPlanPct">% planu</div>
+          <div class="value mono"><span id="pct">0.0</span>%</div>
+        </div>
+      </div>
+
+      <div class="progress" id="progress" aria-label="Procent zaplanowanej zmiany">
+        <div class="bar" id="progressBar"></div>
+      </div>
+    </section>
+
+    <!-- PRAWY PANEL – VIS -->
+    <section class="card">
+      <h2 id="h2Visual">Wizualizacja</h2>
+      <div class="visual">
+        <div class="jar">
+          <div class="shape">
+            <div class="fill" id="jarFill"></div>
+            <div class="coins" id="coins"></div>
+            <div class="glass"></div>
+          </div>
+          <div class="rim"></div>
+        </div>
+        <div class="legend" id="legend">Moneta wpada przy każdej pełnej minucie przepracowanej (z przyspieszeniem). Poziom = % zaplanowanego czasu.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ========= I18N =========
+    const i18n = {
+      pl: {
+        locale: "pl-PL",
+        title: "Licznik zarobków – czas rzeczywisty",
+        headerTitle: "Licznik zarobków – czas rzeczywisty",
+        headerDesc: "Podaj miesięczne zarobki i parametry pracy. Reszta przeliczy się automatycznie. Słoik wypełnia się proporcjonalnie do planu.",
+        supportText: "Postaw mi kawę",
+        settings: "Ustawienia",
+        visual: "Wizualizacja",
+        labelMonthly: "Wynagrodzenie miesięczne",
+        labelWorkDays: "Dni pracujące w miesiącu",
+        labelHoursPerDay: "Godziny dziennie",
+        hintRate: "Stawka godzinowa = miesięczne / (dni pracujące × godziny dziennie). Z tego liczony jest /min i /s.",
+        labelShiftLen: "Długość zmiany (h)",
+        labelMinutesOpt: "Minuty (opcjonalnie)",
+        labelStartMinute: "Start od minuty",
+        labelSpeed: "Przyspieszenie",
+        btnStart: "Start",
+        btnPause: "Pauza",
+        btnReset: "Restart",
+        kpiPerHour: "/ godzinę",
+        kpiPerMinute: "/ minutę",
+        kpiPerSecond: "/ sekundę",
+        kpiEarnedToday: "Dziś narosło",
+        kpiTimeWorked: "Czas pracy",
+        kpiPlanPct: "% planu",
+        progressAria: "Procent zaplanowanej zmiany",
+        legend: "Moneta wpada przy każdej pełnej minucie przepracowanej (z przyspieszeniem). Poziom = % zaplanowanego czasu.",
+        speedSuffix60: " (1 s = 1 min)",
+        speedSuffix1: " (czas rzeczywisty)"
+      },
+      en: {
+        locale: "en-GB",
+        title: "Earnings Counter – real time",
+        headerTitle: "Earnings Counter – real time",
+        headerDesc: "Enter your monthly salary and working parameters. The rest calculates automatically. The jar fills proportionally to the plan.",
+        supportText: "Buy me a coffee",
+        settings: "Settings",
+        visual: "Visualization",
+        labelMonthly: "Monthly income",
+        labelWorkDays: "Working days in month",
+        labelHoursPerDay: "Hours per day",
+        hintRate: "Hourly rate = monthly / (working days × hours per day). Minute/second rates are derived from it.",
+        labelShiftLen: "Shift length (h)",
+        labelMinutesOpt: "Minutes (optional)",
+        labelStartMinute: "Start from minute",
+        labelSpeed: "Speed",
+        btnStart: "Start",
+        btnPause: "Pause",
+        btnReset: "Reset",
+        kpiPerHour: "per hour",
+        kpiPerMinute: "per minute",
+        kpiPerSecond: "per second",
+        kpiEarnedToday: "Earned today",
+        kpiTimeWorked: "Time worked",
+        kpiPlanPct: "% of plan",
+        progressAria: "Planned shift completion",
+        legend: "A coin drops at every full worked minute (with acceleration). Level = % of planned time.",
+        speedSuffix60: " (1 s = 1 min)",
+        speedSuffix1: " (real time)"
+      },
+      de: {
+        locale: "de-DE",
+        title: "Verdienstzähler – Echtzeit",
+        headerTitle: "Verdienstzähler – Echtzeit",
+        headerDesc: "Gib dein Monatsgehalt und Arbeitsparameter ein. Der Rest wird automatisch berechnet. Das Glas füllt sich proportional zum Plan.",
+        supportText: "Spendier mir einen Kaffee",
+        settings: "Einstellungen",
+        visual: "Visualisierung",
+        labelMonthly: "Monatliches Einkommen",
+        labelWorkDays: "Arbeitstage im Monat",
+        labelHoursPerDay: "Stunden pro Tag",
+        hintRate: "Stundensatz = Monatsgehalt / (Arbeitstage × Stunden pro Tag). Min-/Sek.-Sätze werden daraus abgeleitet.",
+        labelShiftLen: "Schichtlänge (h)",
+        labelMinutesOpt: "Minuten (optional)",
+        labelStartMinute: "Start ab Minute",
+        labelSpeed: "Beschleunigung",
+        btnStart: "Start",
+        btnPause: "Pause",
+        btnReset: "Neustart",
+        kpiPerHour: "pro Stunde",
+        kpiPerMinute: "pro Minute",
+        kpiPerSecond: "pro Sekunde",
+        kpiEarnedToday: "Heute verdient",
+        kpiTimeWorked: "Arbeitszeit",
+        kpiPlanPct: "% des Plans",
+        progressAria: "Prozent der geplanten Schicht",
+        legend: "Eine Münze fällt bei jeder vollen Arbeitsminute (mit Beschleunigung). Der Füllstand = % der geplanten Zeit.",
+        speedSuffix60: " (1 s = 1 min)",
+        speedSuffix1: " (Echtzeit)"
+      }
+    };
+
+    const LS_LANG_KEY = 'earnings_app_lang';
+    let currentLang = localStorage.getItem(LS_LANG_KEY) || 'pl';
+
+    // ========= Elementy UI =========
+    const monthlyEl     = document.getElementById('monthly');
+    const workDaysEl    = document.getElementById('workDays');
+    const hoursPerDayEl = document.getElementById('hoursPerDay');
+
+    const hoursEl        = document.getElementById('hours');
+    const minutesTotalEl = document.getElementById('minutesTotal');
+    const startMinuteEl  = document.getElementById('startMinute');
+
+    const speedEl      = document.getElementById('speed');
+    const speedLabelEl = document.getElementById('speedLabel');
+
+    const perHourEl   = document.getElementById('perHour');
+    const perMinuteEl = document.getElementById('perMinute');
+    const perSecondEl = document.getElementById('perSecond');
+    const earnedEl    = document.getElementById('earned');
+
+    const timeWorkedEl  = document.getElementById('timeWorked');
+    const timePlannedEl = document.getElementById('timePlanned');
+    const pctEl         = document.getElementById('pct');
+
+    const barEl   = document.getElementById('progressBar');
+    const fillEl  = document.getElementById('jarFill');
+    const coinsEl = document.getElementById('coins');
+
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    // Dodatkowe elementy do tłumaczeń
+    const headerTitleEl = document.getElementById('headerTitle');
+    const headerDescEl  = document.getElementById('headerDesc');
+    const supportTextEl = document.getElementById('supportText');
+    const h2SettingsEl  = document.getElementById('h2Settings');
+    const h2VisualEl    = document.getElementById('h2Visual');
+    const labelMonthlyEl = document.getElementById('labelMonthly');
+    const labelWorkDaysEl = document.getElementById('labelWorkDays');
+    const labelHoursPerDayEl = document.getElementById('labelHoursPerDay');
+    const hintRateEl = document.getElementById('hintRate');
+    const labelShiftLenEl = document.getElementById('labelShiftLen');
+    const labelMinutesOptEl = document.getElementById('labelMinutesOpt');
+    const labelStartMinuteEl = document.getElementById('labelStartMinute');
+    const labelSpeedEl = document.getElementById('labelSpeed');
+    const kpiPerHourEl = document.getElementById('kpiPerHour');
+    const kpiPerMinuteEl = document.getElementById('kpiPerMinute');
+    const kpiPerSecondEl = document.getElementById('kpiPerSecond');
+    const kpiEarnedTodayEl = document.getElementById('kpiEarnedToday');
+    const kpiTimeWorkedEl = document.getElementById('kpiTimeWorked');
+    const kpiPlanPctEl = document.getElementById('kpiPlanPct');
+    const progressEl = document.getElementById('progress');
+    const legendEl = document.getElementById('legend');
+
+    // ========= Stan =========
+    let rafId = null;
+    let state = {
+      perSecond: 0,
+      minutesPlanned: 8*60,
+      startOffsetMs: 0,
+      startTimeMs: 0,
+      accumulatedMs: 0,
+      running: false,
+      lastWholeMinute: -1,
+      speedFactor: 60
+    };
+
+    // ========= Utils =========
+    const clamp = (n,min,max)=>Math.min(Math.max(n,min),max);
+    const pad2 = n => String(n).padStart(2,'0');
+    const fmtHMS = (ms)=>{
+      ms = Math.max(0, Math.floor(ms));
+      const s = Math.floor(ms/1000);
+      const hh = Math.floor(s/3600);
+      const mm = Math.floor((s%3600)/60);
+      const ss = s%60;
+      return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
+    };
+
+    // Formatter liczbowy zależny od języka (2–6 miejsc w zależności od pola)
+    function nf(minFrac=2, maxFrac=2){
+      const locale = i18n[currentLang].locale;
+      return new Intl.NumberFormat(locale, { minimumFractionDigits:minFrac, maximumFractionDigits:maxFrac });
+    }
+    const fmt2 = (v)=> nf(2,2).format(v);
+    const fmt4 = (v)=> nf(4,4).format(v);
+    const fmt6 = (v)=> nf(6,6).format(v);
+
+    function setText(el, value){ if(el) el.textContent = value; }
+
+    function applyLang(lang){
+      currentLang = lang;
+      localStorage.setItem(LS_LANG_KEY, lang);
+      document.documentElement.lang = lang;
+      const tr = i18n[lang];
+
+      document.title = tr.title;
+      setText(headerTitleEl, tr.headerTitle);
+      setText(headerDescEl, tr.headerDesc);
+      setText(supportTextEl, tr.supportText);
+      setText(h2SettingsEl, tr.settings);
+      setText(h2VisualEl, tr.visual);
+      setText(labelMonthlyEl, tr.labelMonthly);
+      setText(labelWorkDaysEl, tr.labelWorkDays);
+      setText(labelHoursPerDayEl, tr.labelHoursPerDay);
+      setText(hintRateEl, tr.hintRate);
+      setText(labelShiftLenEl, tr.labelShiftLen);
+      setText(labelMinutesOptEl, tr.labelMinutesOpt);
+      setText(labelStartMinuteEl, tr.labelStartMinute);
+      setText(labelSpeedEl, tr.labelSpeed);
+      setText(startBtn, tr.btnStart);
+      setText(pauseBtn, tr.btnPause);
+      setText(resetBtn, tr.btnReset);
+      setText(kpiPerHourEl, tr.kpiPerHour);
+      setText(kpiPerMinuteEl, tr.kpiPerMinute);
+      setText(kpiPerSecondEl, tr.kpiPerSecond);
+      setText(kpiEarnedTodayEl, tr.kpiEarnedToday);
+      setText(kpiTimeWorkedEl, tr.kpiTimeWorked);
+      setText(kpiPlanPctEl, tr.kpiPlanPct);
+      setText(legendEl, tr.legend);
+      progressEl?.setAttribute('aria-label', tr.progressAria);
+
+      // Zaktualizuj label prędkości
+      updateSpeedLabel();
+
+      // Podświetl aktywny język
+      document.querySelectorAll('.lang-switch button').forEach(btn=>{
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+
+      // Przelicz i odśwież wartości w nowym formacie
+      computePlan();
+    }
+
+    function updateSpeedLabel(){
+      const tr = i18n[currentLang];
+      let txt = `${state.speedFactor}×`;
+      if (state.speedFactor===60) txt += tr.speedSuffix60;
+      else if (state.speedFactor===1) txt += tr.speedSuffix1;
+      setText(speedLabelEl, txt);
+    }
+
+    // ========= Logika obliczeń =========
+    function computeRatesFromMonthly(){
+      const monthly     = parseFloat(monthlyEl.value || '0');
+      const workDays    = Math.max(1, parseInt(workDaysEl.value || '21', 10));
+      const hoursPerDay = Math.max(0.25, parseFloat(hoursPerDayEl.value || '8'));
+      const totalHours  = workDays * hoursPerDay;      // godziny / miesiąc
+      const perHour     = totalHours > 0 ? monthly / totalHours : 0;
+      const perMinute   = perHour / 60;
+      const perSecond   = perHour / 3600;
+
+      state.perSecond = Math.max(0, perSecond);
+
+      perHourEl.textContent   = fmt2(perHour);
+      perMinuteEl.textContent = fmt4(perMinute);
+      perSecondEl.textContent = fmt6(perSecond);
+    }
+
+    function computePlan(){
+      computeRatesFromMonthly();
+
+      let minutesPlanned = parseInt(minutesTotalEl.value || '0',10);
+      if(!minutesPlanned){
+        const hours = parseFloat(hoursEl.value || '0');
+        minutesPlanned = Math.round(hours*60);
+      }
+      state.minutesPlanned = Math.max(0, minutesPlanned);
+      timePlannedEl.textContent = fmtHMS(state.minutesPlanned*60_000);
+
+      const startMin = Math.max(0, parseInt(startMinuteEl.value || '0',10));
+      state.startOffsetMs = startMin*60_000;
+      state.accumulatedMs = state.startOffsetMs;
+      state.lastWholeMinute = Math.floor(startMin) - 1;
+
+      updateUI(performance.now());
+    }
+
+    function dropCoin(){
+      const left = 50 + Math.random()*240;
+      const coin = document.createElement('div');
+      coin.className = 'coin';
+      coin.style.left = left + 'px';
+      coin.style.top = '-60px';
+      coinsEl.appendChild(coin);
+      setTimeout(()=> coin.remove(), 1600);
+    }
+
+    function updateUI(now){
+      const elapsedMs = state.accumulatedMs + (state.running ? (now - state.startTimeMs)*state.speedFactor : 0);
+      const elapsedSec = elapsedMs / 1000;
+      const earned = elapsedSec * state.perSecond;
+
+      earnedEl.textContent = fmt2(earned);
+      timeWorkedEl.textContent = fmtHMS(elapsedMs);
+
+      const plannedMs = state.minutesPlanned*60_000;
+      const pct = plannedMs>0 ? (elapsedMs/plannedMs)*100 : 0;
+      pctEl.textContent = (clamp(pct,0,100)).toFixed(1);
+      barEl.style.width = clamp(pct,0,100) + '%';
+      fillEl.style.height = clamp(pct,0,100) + '%';
+
+      const wholeMinute = Math.floor(elapsedMs / 60_000);
+      if (wholeMinute > state.lastWholeMinute){
+        for(let m = state.lastWholeMinute + 1; m <= wholeMinute; m++){
+          dropCoin();
+        }
+        state.lastWholeMinute = wholeMinute;
+      }
+
+      if (plannedMs>0 && elapsedMs >= plannedMs && state.running){
+        pause(); // auto-pauza przy 100%
+      }
+    }
+
+    function loop(now){
+      updateUI(now);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function start(){
+      if (state.running) return;
+      state.startTimeMs = performance.now();
+      state.running = true;
+      startBtn.disabled = true;
+      pauseBtn.disabled = false;
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    }
+
+    function pause(){
+      if (!state.running) return;
+      const now = performance.now();
+      state.accumulatedMs += (now - state.startTimeMs)*state.speedFactor;
+      state.running = false;
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+    }
+
+    function reset(){
+      if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+      state.running = false;
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      coinsEl.innerHTML = "";
+      computePlan();
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    }
+
+    function setSpeedFactor(f){
+      f = Math.max(1, Math.min(240, f|0));
+      if (state.running){
+        const now = performance.now();
+        state.accumulatedMs += (now - state.startTimeMs)*state.speedFactor;
+        state.startTimeMs = now;
+      }
+      state.speedFactor = f;
+      updateSpeedLabel();
+    }
+
+    // ========= Zdarzenia =========
+    [monthlyEl, workDaysEl, hoursPerDayEl].forEach(el => el.addEventListener('input', computePlan));
+    [hoursEl, minutesTotalEl, startMinuteEl].forEach(el => el.addEventListener('input', computePlan));
+    speedEl.addEventListener('input', (e)=> setSpeedFactor(parseInt(e.target.value,10)||1));
+
+    startBtn.addEventListener('click', start);
+    pauseBtn.addEventListener('click', pause);
+    resetBtn.addEventListener('click', reset);
+
+    // Przełącznik języka (flagi)
+    document.querySelectorAll('.lang-switch button').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        applyLang(btn.dataset.lang);
+      });
+    });
+
+    // ========= Init =========
+    applyLang(currentLang);
+    setSpeedFactor(parseInt(speedEl.value,10));
+    rafId = requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
